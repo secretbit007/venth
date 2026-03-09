@@ -245,6 +245,7 @@ def edge():
             )
         return jsonify({
             "slug": selected.get("slug"),
+            "asset": asset,
             "horizon": "24h",
             "bracket_title": selected.get("title"),
             "edge_pct": result.primary.edge_pct,

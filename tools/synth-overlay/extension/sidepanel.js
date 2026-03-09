@@ -31,6 +31,9 @@ const els = {
   lastUpdate: document.getElementById("lastUpdate"),
   refreshBtn: document.getElementById("refreshBtn"),
   pollProgress: document.getElementById("pollProgress"),
+  thresholdInput: document.getElementById("thresholdInput"),
+  addWatchBtn: document.getElementById("addWatchBtn"),
+  watchList: document.getElementById("watchList"),
 };
 
 function fmtCentsFromProb(p) {
@@ -186,6 +189,8 @@ async function refresh() {
 
   const tab = await activeSupportedTab();
   if (!tab) {
+    currentSlug = null;
+    if (els.addWatchBtn) els.addWatchBtn.disabled = true;
     render(Object.assign({}, EMPTY, {
       status: "Open a Polymarket event tab to view Synth data.",
       analysis: "No active market tab found.",
@@ -195,6 +200,8 @@ async function refresh() {
 
   const ctx = await getContextFromPage(tab.id);
   if (!ctx || !ctx.slug) {
+    currentSlug = null;
+    if (els.addWatchBtn) els.addWatchBtn.disabled = true;
     render(Object.assign({}, EMPTY, {
       status: "Could not read market context from page.",
       analysis: "Reload the page and try refresh again.",
@@ -204,12 +211,16 @@ async function refresh() {
 
   const edge = await fetchEdge(ctx.slug, ctx.livePrices);
   if (!edge || edge.error) {
+    currentSlug = null;
+    if (els.addWatchBtn) els.addWatchBtn.disabled = true;
     render(Object.assign({}, EMPTY, {
       status: "Market not supported by Synth for this slug.",
       analysis: edge && edge.error ? edge.error : "No data",
     }));
     return;
   }
+
+  if (els.addWatchBtn) els.addWatchBtn.disabled = false;
 
   var synthProbUp = edge.synth_probability_up != null ? edge.synth_probability_up : edge.synth_probability;
   var conf = edge.confidence_score != null ? edge.confidence_score : 0.5;
@@ -284,10 +295,67 @@ async function refresh() {
   startPollProgress();
 }
 
+function loadAlertSettings() {
+  chrome.storage.local.get({ edgeAlertThreshold: 2, monitoredSlugs: [] }, function (stored) {
+    if (els.thresholdInput) els.thresholdInput.value = stored.edgeAlertThreshold;
+    renderWatchList(stored.monitoredSlugs || []);
+  });
+}
+
+function renderWatchList(slugs) {
+  if (!els.watchList) return;
+  els.watchList.innerHTML = "";
+  (slugs || []).forEach(function (slug) {
+    var li = document.createElement("li");
+    var span = document.createElement("span");
+    span.className = "slug";
+    span.title = slug;
+    span.textContent = slug;
+    var btn = document.createElement("button");
+    btn.textContent = "Remove";
+    btn.addEventListener("click", function () {
+      chrome.storage.local.get({ monitoredSlugs: [] }, function (stored) {
+        var next = (stored.monitoredSlugs || []).filter(function (s) { return s !== slug; });
+        chrome.storage.local.set({ monitoredSlugs: next });
+        renderWatchList(next);
+      });
+    });
+    li.appendChild(span);
+    li.appendChild(btn);
+    els.watchList.appendChild(li);
+  });
+}
+
+function saveThreshold() {
+  var v = parseFloat(els.thresholdInput.value, 10);
+  if (!Number.isNaN(v) && v >= 0.5 && v <= 50) {
+    chrome.storage.local.set({ edgeAlertThreshold: v });
+  }
+}
+
+function addCurrentToWatch() {
+  if (!currentSlug) return;
+  chrome.storage.local.get({ monitoredSlugs: [] }, function (stored) {
+    var list = stored.monitoredSlugs || [];
+    if (list.indexOf(currentSlug) !== -1) return;
+    list.push(currentSlug);
+    chrome.storage.local.set({ monitoredSlugs: list });
+    renderWatchList(list);
+  });
+}
+
 els.refreshBtn.addEventListener("click", function() {
   stopPollProgress();
   refresh();
 });
+
+if (els.thresholdInput) {
+  els.thresholdInput.addEventListener("change", saveThreshold);
+  els.thresholdInput.addEventListener("blur", saveThreshold);
+}
+if (els.addWatchBtn) els.addWatchBtn.addEventListener("click", addCurrentToWatch);
+
+loadAlertSettings();
 
 // Polling frequency: Synth API updates forecasts every ~60 seconds for short-term markets.
 // We poll every 30 seconds to balance freshness vs API load.

@@ -86,6 +86,7 @@ def test_edge_range(client):
     assert resp.status_code == 200
     data = resp.get_json()
     assert "edge_pct" in data
+    assert data.get("asset") == "BTC"
     assert "bracket_title" in data
     assert "no_trade_warning" in data
     assert "range_brackets" in data

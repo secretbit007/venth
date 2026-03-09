@@ -67,6 +67,17 @@
       <p id="invalidationText" class="text muted">—</p>
     </section>
 
+    <section class="card" id="alertsCard">
+      <div class="label">Edge alerts</div>
+      <p class="text muted">Get a browser notification when edge on a watched market exceeds the threshold.</p>
+      <div class="row" style="align-items: center; margin-top: 8px;">
+        <label for="thresholdInput">Alert when edge above</label>
+        <input type="number" id="thresholdInput" min="0.5" max="50" step="0.5" value="2" style="width: 56px; padding: 4px;" /> %
+      </div>
+      <button id="addWatchBtn" class="btn-secondary" style="margin-top: 8px;" disabled title="Open a supported Polymarket event first">Add this market to watch list</button>
+      <ul id="watchList" class="watch-list"></ul>
+    </section>
+
     <footer class="footer">
       <span>Data as of:</span>
       <strong id="lastUpdate">—</strong>

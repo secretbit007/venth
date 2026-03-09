@@ -10,13 +10,16 @@ Chrome extension that uses Chrome's **native Side Panel** to show Synth market c
 - **Manual + auto refresh**: Refresh button in panel plus automatic 15s refresh. "Data as of" timestamp shows when the Synth data was generated.
 - **Clear confidence colors**: red (&lt;40%), amber (40–70%), green (≥70%).
 - **Contextual only**: Enabled on Polymarket pages; panel shows guidance when page/slug is unsupported.
+- **Edge alerts**: Browser notifications when edge on any watched market exceeds a configurable threshold. Add markets to a watch list from the side panel; the extension polls in the background and notifies you (asset, edge size, signal direction). Clicking the notification opens the Polymarket event page.
 
 ## How it works
 
 1. **Content script** (on `polymarket.com`) reads the market slug from the page URL.
 2. **Side panel page** requests context from the content script and fetches Synth edge data from local API (`GET /api/edge?slug=...`).
 3. **Panel rendering** displays Synth forecast data (prices, edge, signal, confidence, analysis, invalidation) and updates every 15s or on manual refresh.
-4. **Background service worker** enables/disables side panel per-tab based on URL.
+4. **Background service worker** enables/disables side panel per-tab based on URL, and runs a periodic alarm (~1 min) to check watched markets for edge alerts.
+
+**Edge alerts:** In the side panel you can set an "Alert when edge above" threshold (default 2%) and add the current market to a watch list. The background script fetches edge for each watched slug; when edge crosses above the threshold, a Chrome notification is shown (title "Synth Edge Alert", body: asset, edge %, signal). Clicking the notification opens `https://polymarket.com/event/{slug}`. Alerts fire only when edge crosses above the threshold (no repeat until edge drops below and crosses again).
 
 ## Synth API usage
 
@@ -52,6 +55,7 @@ Chrome extension that uses Chrome's **native Side Panel** to show Synth market c
    - Click the extension icon (or open Chrome Side Panel UI) to open the **native side panel**.
    - Panel shows: Synth Up/Down prices, edge, signal, confidence, analysis, invalidation, and data timestamp.
    - Use **↻ Refresh** for immediate sync; panel auto-refreshes every 15 seconds.
+   - In **Edge alerts**, set a threshold (e.g. 2%), click **Add this market to watch list**. You'll get a browser notification when edge on that market exceeds the threshold; click the notification to open the event.
 
 4. **If nothing appears:** Ensure (a) server is running, (b) you loaded the extension from `tools/synth-overlay/extension` (not the parent folder), (c) the address bar is exactly one of the supported URLs above. Open DevTools → Network: you should see a request to `127.0.0.1:8765/api/edge?slug=...` with status 200.
 
